@@ -1,0 +1,73 @@
+
+name: Extract Raz Vazheha v5 Project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          zips = list(Path(".").glob("*.zip"))
+          if len(zips) != 1:
+              raise SystemExit(
+                  f"Expected exactly one ZIP file, found {len(zips)}"
+              )
+
+          archive = zips[0]
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  name = item.filename
+                  if name.startswith("/") or ".." in Path(name).parts:
+                      raise SystemExit(f"Unsafe ZIP path: {name}")
+              z.extractall("extracted")
+
+          root = Path("extracted")
+          entries = list(root.iterdir())
+          folders = [p for p in entries if p.is_dir()]
+
+          if len(folders) == 1 and not any(
+              (root / f).exists()
+              for f in ("package.json", "index.html")
+          ):
+              root = folders[0]
+
+          for item in root.iterdir():
+              target = Path(item.name)
+              if target.exists():
+                  if target.is_dir():
+                      import shutil
+                      shutil.copytree(item, target, dirs_exist_ok=True)
+                  else:
+                      import shutil
+                      shutil.copy2(item, target)
+              else:
+                  import shutil
+                  if item.is_dir():
+                      shutil.copytree(item, target)
+                  else:
+                      shutil.copy2(item, target)
+
+          print("Project extracted successfully.")
+          PY
+
+      - name: Commit extracted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract Raz Vazheha v5 source project" || echo "No changes"
+          git push
