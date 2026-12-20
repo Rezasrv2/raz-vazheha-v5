@@ -1,0 +1,6 @@
+{
+  "name": "راز واژه‌ها",
+  "description": "بازی فکری و کلمه‌سازی فارسی با ۵۰۰ مرحله منحصربه‌فرد، طراحی ایرانی، نقشه مناطق ایران و اجرای کاملاً آفلاین.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

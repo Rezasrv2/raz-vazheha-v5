@@ -1,0 +1,27 @@
+{
+  "appName": "راز واژه‌ها",
+  "packageId": "com.razvazheha.wordgame",
+  "versionName": "4.0.0",
+  "versionCode": 400,
+  "totalLevels": 800,
+  "buildDate": "2026-12-20",
+  "sourceBundle": {
+    "available": true,
+    "fileName": "raz-vazheha-v4.0.0-offline-project.zip",
+    "sizeBytes": 5222924,
+    "downloadUrl": "/downloads/raz-vazheha-v4.0.0-offline-project.zip"
+  },
+  "apk": {
+    "available": false,
+    "fileName": null,
+    "sizeBytes": null,
+    "downloadUrl": null
+  },
+  "aab": {
+    "available": false,
+    "fileName": null,
+    "sizeBytes": null,
+    "downloadUrl": null
+  },
+  "statusNote": "بسته به‌روزرسانی‌شده پروژه آفلاین و فایل‌های Capacitor/فروشگاه (ZIP) برای دانلود واقعی در این پنل قرار دارد. به دلیل نبود JDK، Gradle و Android SDK در این محیط ابری، فایل‌های باینری امضاشده APK و AAB هنوز ساخته نشده‌اند و باید با بازکردن فایل ZIP در Android Studio خروجی گرفته شوند."
+}

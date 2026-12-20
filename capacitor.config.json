@@ -1,0 +1,13 @@
+{
+  "appId": "com.razvazheha.wordgame",
+  "appName": "راز واژه‌ها",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#062933",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
