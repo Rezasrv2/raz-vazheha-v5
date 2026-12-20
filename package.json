@@ -1,3 +1,4 @@
+
 {
   "name": "raz-vazheha",
   "private": true,
@@ -8,9 +9,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "cap:sync": "cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
     "@fontsource/lalezar": "^5.3.1",
     "@fontsource/vazirmatn": "^5.3.1",
     "@google/genai": "^2.4.0",
@@ -24,12 +28,13 @@
     "vite": "^8.3.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.0",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
