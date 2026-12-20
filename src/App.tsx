@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { GameplayScreen } from './components/GameplayScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { MapScreen } from './components/MapScreen';
@@ -73,6 +75,27 @@ export default function App() {
   // Modals
   const [showPauseModal, setShowPauseModal] = useState(false);
   const [showExtraModal, setShowExtraModal] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+  // Android system Back opens an in-game confirmation instead of closing immediately.
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return;
+
+    let isActive = true;
+    let backButtonHandle: { remove: () => Promise<void> } | undefined;
+
+    CapacitorApp.addListener('backButton', () => {
+      setShowExitConfirm(true);
+    }).then((handle) => {
+      if (isActive) backButtonHandle = handle;
+      else void handle.remove();
+    });
+
+    return () => {
+      isActive = false;
+      if (backButtonHandle) void backButtonHandle.remove();
+    };
+  }, []);
   const [completedSnapshot, setCompletedSnapshot] = useState<{
     levelId: number;
     stars: number;
@@ -882,6 +905,55 @@ export default function App() {
             }
             onOpenMap={() => navigateTo('map')}
           />
+        )}
+        {showExitConfirm && (
+          <div
+            className="absolute inset-0 z-[100] flex items-center justify-center bg-black/75 px-5 py-6 backdrop-blur-sm"
+            role="presentation"
+            onClick={() => setShowExitConfirm(false)}
+          >
+            <section
+              dir="rtl"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="exit-confirm-title"
+              aria-describedby="exit-confirm-description"
+              className="w-full max-w-[340px] rounded-[26px] border-[3px] border-amber-300 bg-gradient-to-b from-[#126071] via-[#08404d] to-[#052832] p-5 text-center shadow-[0_20px_60px_rgba(0,0,0,0.7)]"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border-2 border-amber-200 bg-amber-400/15 text-3xl">
+                <span aria-hidden="true">؟</span>
+              </div>
+              <h2 id="exit-confirm-title" className="font-display text-2xl text-amber-200">
+                خروج از بازی
+              </h2>
+              <p id="exit-confirm-description" className="mt-3 text-sm leading-7 text-white/90">
+                آیا مطمئنی می‌خواهی از بازی خارج شوی؟
+              </p>
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  className="btn-emerald min-h-12 rounded-xl px-4 font-display text-base text-white"
+                  onClick={() => {
+                    setShowExitConfirm(false);
+                    if (Capacitor.getPlatform() === 'android') {
+                      void CapacitorApp.exitApp();
+                    }
+                  }}
+                >
+                  بله، خروج
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  className="btn-gold min-h-12 rounded-xl px-4 font-display text-base text-[#422006]"
+                  onClick={() => setShowExitConfirm(false)}
+                >
+                  خیر، ادامه بازی
+                </button>
+              </div>
+            </section>
+          </div>
         )}
         <GameToast toast={toast} />
       </main>
