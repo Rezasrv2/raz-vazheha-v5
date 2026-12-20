@@ -9,6 +9,7 @@ on:
     paths:
       - 'src/**'
       - 'public/**'
+      - 'scripts/**'
       - 'package.json'
       - 'capacitor.config.json'
       - 'vite.config.ts'
@@ -54,6 +55,9 @@ jobs:
 
       - name: Sync Capacitor
         run: npx cap sync android
+
+      - name: Configure Android fullscreen
+        run: npm run android:configure
 
       - name: Build debug APK
         run: |
