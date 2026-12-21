@@ -1,0 +1,54 @@
+
+name: Create Raz Vazheha Release Signing Key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-signing-key:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Generate secure signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_PASS="$(openssl rand -hex 24)"
+          ALIAS="razvazheha"
+
+          mkdir -p signing-output
+
+          keytool -genkeypair \
+            -keystore signing-output/raz-vazheha-release.jks \
+            -storetype JKS \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias "$ALIAS" \
+            -keyalg RSA \
+            -keysize 4096 \
+            -validity 10000 \
+            -dname "CN=Raz Vazheha, OU=Mobile, O=Raz Vazheha, L=Unknown, ST=Unknown, C=IR"
+
+          base64 -w 0 signing-output/raz-vazheha-release.jks \
+            > signing-output/KEYSTORE_BASE64.txt
+
+          cat > signing-output/CREDENTIALS.txt <<EOF
+          KEYSTORE_PASSWORD=$STORE_PASS
+          KEY_ALIAS=$ALIAS
+          KEY_PASSWORD=$KEY_PASS
+          EOF
+
+          echo "Signing key generated successfully."
+
+      - name: Upload private signing package
+        uses: actions/upload-artifact@v4
+        with:
+          name: raz-vazheha-private-signing-setup
+          path: signing-output/
+          retention-days: 1
+          if-no-files-found: error
