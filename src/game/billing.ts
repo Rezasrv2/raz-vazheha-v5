@@ -1,12 +1,11 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { CoinPackage, PlayerProgress } from './types';
 
 /**
- * Official Toman coin packages requested for CafeBazaar & Myket releases.
- * In this offline web/PWA build no fake coins are granted — purchases only
- * succeed when verified by a real native CafeBazaar or Myket billing SDK bridge.
+ * Five Myket consumable coin products.
+ * Prices are displayed in Toman; the corresponding Myket panel prices are in Rial.
  */
 export const COIN_PACKAGES: CoinPackage[] = [
-  { id: 'coins_100', coins: 100, priceToman: 3000, priceLabel: '۳٬۰۰۰ تومان' },
   { id: 'coins_300', coins: 300, priceToman: 9000, priceLabel: '۹٬۰۰۰ تومان' },
   { id: 'coins_500', coins: 500, priceToman: 16000, priceLabel: '۱۶٬۰۰۰ تومان', badge: 'محبوب' },
   { id: 'coins_800', coins: 800, priceToman: 23000, priceLabel: '۲۳٬۰۰۰ تومان' },
@@ -14,66 +13,71 @@ export const COIN_PACKAGES: CoinPackage[] = [
   { id: 'coins_1500', coins: 1500, priceToman: 40000, priceLabel: '۴۰٬۰۰۰ تومان', badge: 'بهترین ارزش' },
 ];
 
-export type BillingStore = 'cafebazaar' | 'myket' | 'none';
-
-export interface NativeBillingBridge {
-  purchaseSku: (sku: string) => Promise<{ ok: boolean; purchaseToken?: string; error?: string }>;
+interface MyketPendingPurchase {
+  sku: string;
+  purchaseToken: string;
 }
 
-declare global {
-  interface Window {
-    CafeBazaarBilling?: NativeBillingBridge;
-    MyketBilling?: NativeBillingBridge;
-  }
+interface MyketBillingPlugin {
+  purchaseSku(options: { sku: string }): Promise<{ sku: string; purchaseToken: string }>;
+  restorePendingPurchases(): Promise<{ purchases: MyketPendingPurchase[] }>;
+  consumePurchase(options: {
+    sku: string;
+    purchaseToken: string;
+  }): Promise<{ consumed: boolean; alreadyConsumed?: boolean }>;
 }
 
-export function detectNativeBillingStore(): BillingStore {
-  if (typeof window === 'undefined') return 'none';
-  if (window.CafeBazaarBilling && typeof window.CafeBazaarBilling.purchaseSku === 'function') {
-    return 'cafebazaar';
-  }
-  if (window.MyketBilling && typeof window.MyketBilling.purchaseSku === 'function') {
-    return 'myket';
-  }
-  return 'none';
-}
+const MyketBilling = registerPlugin<MyketBillingPlugin>('MyketBilling');
 
 export type BillingResult =
-  | { status: 'success'; purchaseToken: string; store: 'cafebazaar' | 'myket' }
+  | { status: 'success'; purchaseToken: string; store: 'myket' }
   | { status: 'unavailable'; message: string }
   | { status: 'failed'; message: string };
 
 export async function requestCoinPackagePurchase(pkg: CoinPackage): Promise<BillingResult> {
-  const store = detectNativeBillingStore();
-  if (store === 'none') {
+  if (Capacitor.getPlatform() !== 'android') {
     return {
       status: 'unavailable',
       message:
-        'خرید واقعی بسته‌های سکه تنها از طریق نسخه اندرویدی متصل به SDK رسمی کافه‌بازار یا مایکت انجام می‌شود. در نسخه آفلاین وب، سکه‌ای بدون تأیید پرداخت اضافه نمی‌شود.',
+        'خرید واقعی فقط در نسخه اندرویدی نصب‌شده از مایکت فعال است. نسخه وب و حالت آفلاین بازی بدون پرداخت قابل استفاده‌اند.',
     };
   }
 
-  const bridge = store === 'cafebazaar' ? window.CafeBazaarBilling : window.MyketBilling;
   try {
-    const res = await bridge!.purchaseSku(pkg.id);
-    if (res.ok && res.purchaseToken) {
-      return { status: 'success', purchaseToken: res.purchaseToken, store };
+    const result = await MyketBilling.purchaseSku({ sku: pkg.id });
+    if (result.sku === pkg.id && result.purchaseToken?.trim()) {
+      return { status: 'success', purchaseToken: result.purchaseToken, store: 'myket' };
     }
-    return {
-      status: 'failed',
-      message: res.error ?? 'پرداخت توسط فروشگاه تأیید نشد.',
-    };
-  } catch {
-    return {
-      status: 'failed',
-      message: 'خطا در ارتباط با درگاه پرداخت فروشگاه مقصد.',
-    };
+    return { status: 'failed', message: 'مایکت اطلاعات معتبر خرید را برنگرداند.' };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'پرداخت در مایکت ناموفق بود.';
+    return { status: 'failed', message };
   }
 }
 
-/**
- * Credits a verified native store purchase strictly once per purchaseToken.
- */
+/** Returns Myket's verified, still-unconsumed products after an interrupted app run. */
+export async function restorePendingMyketPurchases(): Promise<MyketPendingPurchase[]> {
+  if (Capacitor.getPlatform() !== 'android') return [];
+  const result = await MyketBilling.restorePendingPurchases();
+  if (!Array.isArray(result.purchases)) return [];
+
+  return result.purchases.filter(
+    (purchase) =>
+      typeof purchase?.sku === 'string' &&
+      typeof purchase?.purchaseToken === 'string' &&
+      purchase.purchaseToken.trim().length > 0,
+  );
+}
+
+/** Acknowledge the consumable after its coin grant has been saved locally. */
+export async function consumeMyketPurchase(sku: string, purchaseToken: string): Promise<void> {
+  if (Capacitor.getPlatform() !== 'android') {
+    throw new Error('Myket billing is available only in the Android app.');
+  }
+  await MyketBilling.consumePurchase({ sku, purchaseToken });
+}
+
+/** Credits a verified native Myket purchase strictly once per purchaseToken. */
 export function applyVerifiedCoinPurchase(
   progress: PlayerProgress,
   pkg: CoinPackage,

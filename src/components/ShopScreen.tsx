@@ -224,7 +224,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   key={pkg.id}
                   type="button"
                   data-testid={`coin-pack-${pkg.id}`}
-                  disabled={purchasingId === pkg.id}
+                  disabled={purchasingId !== null}
                   onClick={() => handleCoinPackClick(pkg)}
                   className="panel-parchment relative rounded-[20px] p-3 flex flex-col items-center justify-between gap-2 text-center cursor-pointer active:scale-95 transition-transform min-h-[126px] hover:brightness-105"
                 >

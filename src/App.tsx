@@ -20,7 +20,7 @@ import { ShopScreen } from './components/ShopScreen';
 import { FloatingPetals, GameToast, ToastMessage } from './components/ui/PersianChrome';
 import { WheelScreen } from './components/WheelScreen';
 import { audioEngine } from './game/audio';
-import { applyVerifiedCoinPurchase } from './game/billing';
+import { applyVerifiedCoinPurchase, consumeMyketPurchase, COIN_PACKAGES, restorePendingMyketPurchases } from './game/billing';
 import { getLevelById, TOTAL_LEVELS } from './game/levels';
 import { toPersianDigits } from './game/persian';
 import {
@@ -124,6 +124,45 @@ export default function App() {
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
+
+  // Recover Myket purchases that were completed just before an app interruption.
+  // Persist the coin grant before asking Myket to consume each product.
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return;
+
+    let active = true;
+    const restorePending = async () => {
+      const purchases = await restorePendingMyketPurchases();
+      if (!active || purchases.length === 0) return;
+
+      let nextProgress = loadProgress();
+      for (const purchase of purchases) {
+        if (!active) return;
+        const pkg = COIN_PACKAGES.find((item) => item.id === purchase.sku);
+        if (!pkg) continue;
+
+        const credited = applyVerifiedCoinPurchase(nextProgress, pkg, purchase.purchaseToken);
+        nextProgress = credited.progress;
+        saveProgress(nextProgress);
+
+        try {
+          await consumeMyketPurchase(purchase.sku, purchase.purchaseToken);
+        } catch {
+          // A still-owned transaction is retried on the next app launch.
+        }
+      }
+
+      if (active) setProgress(nextProgress);
+    };
+
+    void restorePending().catch(() => {
+      // Billing can be unavailable offline; the game itself remains fully usable.
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Configure procedural Persian audio engine whenever settings change
   useEffect(() => {
@@ -613,6 +652,7 @@ export default function App() {
     (pkg: CoinPackage, token: string) => {
       const res = applyVerifiedCoinPurchase(progress, pkg, token);
       if (res.duplicate) {
+        void consumeMyketPurchase(pkg.id, token).catch(() => undefined);
         showToast('این خرید قبلاً ثبت شده است', 'info');
         return;
       }
@@ -620,8 +660,15 @@ export default function App() {
         showToast('ثبت خرید انجام نشد', 'error');
         return;
       }
-      audioEngine.playCoin();
+
+      // Save the coins first; consume only after the local transaction is durable.
+      saveProgress(res.progress);
       setProgress(res.progress);
+      void consumeMyketPurchase(pkg.id, token).catch(() => {
+        // Pending Myket inventory recovery will retry on the next launch.
+      });
+
+      audioEngine.playCoin();
       showToast(`${toPersianDigits(pkg.coins)} سکه به حساب شما اضافه شد!`, 'bonus');
     },
     [progress, showToast],

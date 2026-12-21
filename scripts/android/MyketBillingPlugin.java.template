@@ -1,0 +1,186 @@
+package __APP_ID__;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+import ir.myket.billingclient.IabHelper;
+import ir.myket.billingclient.util.IabResult;
+import ir.myket.billingclient.util.Inventory;
+import ir.myket.billingclient.util.Purchase;
+
+/** Capacitor bridge for Myket's native billing SDK. */
+@CapacitorPlugin(name = "MyketBilling")
+public class MyketBillingPlugin extends Plugin {
+    private static final String TAG = "RazVazhehaMyket";
+    private static final List<String> SKU_IDS = Arrays.asList(
+        "coins_300", "coins_500", "coins_800", "coins_1000", "coins_1500"
+    );
+
+    private IabHelper billingHelper;
+    private volatile boolean billingReady = false;
+    private volatile String setupError = "در حال اتصال به سرویس مایکت هستیم؛ دوباره تلاش کنید.";
+
+    @Override
+    public void load() {
+        super.load();
+        try {
+            billingHelper = new IabHelper(getContext(), BuildConfig.IAB_PUBLIC_KEY);
+            billingHelper.enableDebugLogging(BuildConfig.DEBUG, TAG);
+            billingHelper.startSetup(new IabHelper.OnIabSetupFinishedListener() {
+                @Override
+                public void onIabSetupFinished(IabResult result) {
+                    billingReady = result != null && result.isSuccess();
+                    if (!billingReady) {
+                        setupError = "راه‌اندازی پرداخت مایکت انجام نشد: " + String.valueOf(result);
+                    }
+                }
+            });
+        } catch (Exception error) {
+            billingReady = false;
+            setupError = "راه‌اندازی SDK مایکت با خطا روبه‌رو شد.";
+        }
+    }
+
+    private boolean ensureReady(PluginCall call) {
+        if (billingHelper == null || !billingReady) {
+            call.reject(setupError);
+            return false;
+        }
+        return true;
+    }
+
+    private boolean isKnownSku(String sku) {
+        return sku != null && SKU_IDS.contains(sku);
+    }
+
+    @PluginMethod
+    public void purchaseSku(PluginCall call) {
+        String sku = call.getString("sku");
+        if (!isKnownSku(sku)) {
+            call.reject("شناسه بسته سکه معتبر نیست.");
+            return;
+        }
+        if (!ensureReady(call)) return;
+
+        try {
+            billingHelper.launchPurchaseFlow(
+                getActivity(),
+                sku,
+                new IabHelper.OnIabPurchaseFinishedListener() {
+                    @Override
+                    public void onIabPurchaseFinished(IabResult result, Purchase purchase) {
+                        if (result == null || result.isFailure() || purchase == null) {
+                            call.reject("پرداخت مایکت کامل نشد: " + String.valueOf(result));
+                            return;
+                        }
+                        if (!sku.equals(purchase.getSku()) ||
+                            purchase.getToken() == null ||
+                            purchase.getToken().trim().isEmpty()) {
+                            call.reject("اطلاعات خرید مایکت معتبر نیست.");
+                            return;
+                        }
+                        JSObject response = new JSObject();
+                        response.put("sku", purchase.getSku());
+                        response.put("purchaseToken", purchase.getToken());
+                        call.resolve(response);
+                    }
+                },
+                UUID.randomUUID().toString()
+            );
+        } catch (Exception error) {
+            call.reject("شروع پنجره پرداخت مایکت ناموفق بود.");
+        }
+    }
+
+    @PluginMethod
+    public void restorePendingPurchases(PluginCall call) {
+        if (!ensureReady(call)) return;
+        try {
+            billingHelper.queryInventoryAsync(false, SKU_IDS,
+                new IabHelper.QueryInventoryFinishedListener() {
+                    @Override
+                    public void onQueryInventoryFinished(IabResult result, Inventory inventory) {
+                        if (result == null || result.isFailure() || inventory == null) {
+                            call.reject("بازیابی خریدهای قبلی مایکت انجام نشد.");
+                            return;
+                        }
+                        JSArray purchases = new JSArray();
+                        for (String sku : SKU_IDS) {
+                            Purchase purchase = inventory.getPurchase(sku);
+                            if (purchase == null || purchase.getToken() == null ||
+                                purchase.getToken().trim().isEmpty()) continue;
+                            JSObject item = new JSObject();
+                            item.put("sku", purchase.getSku());
+                            item.put("purchaseToken", purchase.getToken());
+                            purchases.put(item);
+                        }
+                        JSObject response = new JSObject();
+                        response.put("purchases", purchases);
+                        call.resolve(response);
+                    }
+                }
+            );
+        } catch (Exception error) {
+            call.reject("خطا در خواندن فهرست خریدهای مایکت.");
+        }
+    }
+
+    @PluginMethod
+    public void consumePurchase(PluginCall call) {
+        String sku = call.getString("sku");
+        String expectedToken = call.getString("purchaseToken");
+        if (!isKnownSku(sku) || expectedToken == null || expectedToken.trim().isEmpty()) {
+            call.reject("اطلاعات تأیید تراکنش ناقص است.");
+            return;
+        }
+        if (!ensureReady(call)) return;
+
+        try {
+            billingHelper.queryInventoryAsync(false, SKU_IDS,
+                new IabHelper.QueryInventoryFinishedListener() {
+                    @Override
+                    public void onQueryInventoryFinished(IabResult result, Inventory inventory) {
+                        if (result == null || result.isFailure() || inventory == null) {
+                            call.reject("بررسی وضعیت خرید برای تکمیل تراکنش انجام نشد.");
+                            return;
+                        }
+                        Purchase purchase = inventory.getPurchase(sku);
+                        if (purchase == null) {
+                            JSObject response = new JSObject();
+                            response.put("consumed", true);
+                            response.put("alreadyConsumed", true);
+                            call.resolve(response);
+                            return;
+                        }
+                        if (!expectedToken.equals(purchase.getToken())) {
+                            call.reject("شناسه تراکنش با خرید ثبت‌شده مطابقت ندارد.");
+                            return;
+                        }
+                        billingHelper.consumeAsync(purchase, new IabHelper.OnConsumeFinishedListener() {
+                            @Override
+                            public void onConsumeFinished(Purchase consumed, IabResult consumeResult) {
+                                if (consumeResult == null || consumeResult.isFailure()) {
+                                    call.reject("تکمیل تراکنش مایکت ناموفق بود؛ خرید ذخیره شده و دوباره بررسی می‌شود.");
+                                    return;
+                                }
+                                JSObject response = new JSObject();
+                                response.put("consumed", true);
+                                call.resolve(response);
+                            }
+                        });
+                    }
+                }
+            );
+        } catch (Exception error) {
+            call.reject("خطا در تکمیل تراکنش مایکت.");
+        }
+    }
+}
