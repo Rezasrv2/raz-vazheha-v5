@@ -200,7 +200,7 @@ if (!rootBuildGradle.includes('https://maven.myket.ir')) {
   if (repositoriesAt >= 0) {
     const insertAt = repositoriesAt + 'repositories {'.length;
     rootBuildGradle = rootBuildGradle.slice(0, insertAt) +
-      "\\n        maven { url 'https://maven.myket.ir' }" +
+      "\n        maven { url 'https://maven.myket.ir' }" +
       rootBuildGradle.slice(insertAt);
   } else {
     rootBuildGradle += `
