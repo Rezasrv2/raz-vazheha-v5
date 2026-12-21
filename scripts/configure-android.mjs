@@ -235,7 +235,7 @@ let manifestText = fs.readFileSync(manifestPath, 'utf8');
 if (!manifestText.includes('${marketPermission}')) {
   manifestText = manifestText.replace(
     /<manifest([^>]*)>/,
-    'console.log('Android fullscreen configured.');\n    <uses-permission android:name="${marketPermission}" />\n    <queries><package android:name="${marketApplicationId}" /></queries>',
+    ''console.log('Android fullscreen configured.');\n    <uses-permission android:name="${marketPermission}" />\n    <queries><package android:name="${marketApplicationId}" /></queries>'\n    <uses-permission android:name="${marketPermission}" />\n    <queries><package android:name="${marketApplicationId}" /></queries>',
   );
 }
 fs.writeFileSync(manifestPath, manifestText, 'utf8');
