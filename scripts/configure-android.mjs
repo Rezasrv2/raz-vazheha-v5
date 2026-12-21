@@ -151,6 +151,12 @@ if (!fs.existsSync(settingsGradle)) {
   throw new Error('Android settings.gradle not found after Capacitor sync.');
 }
 let settingsText = fs.readFileSync(settingsGradle, 'utf8');
+// Capacitor's root build.gradle declares Google/Maven repositories at project level.
+// Prefer those project repositories and add Myket to the same repository block.
+settingsText = settingsText.replace(
+  /RepositoriesMode\.(?:FAIL_ON_PROJECT_REPOS|PREFER_SETTINGS)/g,
+  'RepositoriesMode.PREFER_PROJECT',
+);
 if (!settingsText.includes('https://maven.myket.ir')) {
   const dependencyPos = settingsText.indexOf('dependencyResolutionManagement');
   if (dependencyPos >= 0) {
@@ -177,6 +183,41 @@ dependencyResolutionManagement {
 `;
   }
   fs.writeFileSync(settingsGradle, settingsText, 'utf8');
+}
+
+// Ensure the Android root project can resolve Myket from the same repositories
+// block used by Capacitor's Google and Maven Central repositories.
+fs.writeFileSync(settingsGradle, settingsText, 'utf8');
+
+const rootBuildGradlePath = path.join('android', 'build.gradle');
+if (!fs.existsSync(rootBuildGradlePath)) {
+  throw new Error('Android root build.gradle not found after Capacitor sync.');
+}
+let rootBuildGradle = fs.readFileSync(rootBuildGradlePath, 'utf8');
+if (!rootBuildGradle.includes('https://maven.myket.ir')) {
+  const allProjectsAt = rootBuildGradle.indexOf('allprojects {');
+  const repositoriesAt = allProjectsAt >= 0
+    ? rootBuildGradle.indexOf('repositories {', allProjectsAt)
+    : -1;
+
+  if (repositoriesAt >= 0) {
+    const insertAt = repositoriesAt + 'repositories {'.length;
+    rootBuildGradle = rootBuildGradle.slice(0, insertAt) +
+      "\n        maven { url 'https://maven.myket.ir' }" +
+      rootBuildGradle.slice(insertAt);
+  } else {
+    rootBuildGradle += `
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://maven.myket.ir' }
+    }
+}
+`;
+  }
+  fs.writeFileSync(rootBuildGradlePath, rootBuildGradle, 'utf8');
 }
 
 const appGradlePath = path.join('android', 'app', 'build.gradle');
