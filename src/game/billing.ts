@@ -25,6 +25,8 @@ interface MyketBillingPlugin {
     sku: string;
     purchaseToken: string;
   }): Promise<{ consumed: boolean; alreadyConsumed?: boolean }>;
+  isInternetAvailable(): Promise<{ connected: boolean }>;
+  openInternetSettings(): Promise<{ connected: boolean }>;
 }
 
 const MyketBilling = registerPlugin<MyketBillingPlugin>('MyketBilling');
@@ -32,6 +34,7 @@ const MyketBilling = registerPlugin<MyketBillingPlugin>('MyketBilling');
 export type BillingResult =
   | { status: 'success'; purchaseToken: string; store: 'myket' }
   | { status: 'unavailable'; message: string }
+  | { status: 'offline'; message: string }
   | { status: 'failed'; message: string };
 
 export async function requestCoinPackagePurchase(pkg: CoinPackage): Promise<BillingResult> {
@@ -44,6 +47,14 @@ export async function requestCoinPackagePurchase(pkg: CoinPackage): Promise<Bill
   }
 
   try {
+    const network = await MyketBilling.isInternetAvailable();
+    if (!network.connected) {
+      return {
+        status: 'offline',
+        message: 'برای خرید بسته سکه، ابتدا اینترنت گوشی را روشن کن.',
+      };
+    }
+
     const result = await MyketBilling.purchaseSku({ sku: pkg.id });
     if (result.sku === pkg.id && result.purchaseToken?.trim()) {
       return { status: 'success', purchaseToken: result.purchaseToken, store: 'myket' };
@@ -53,6 +64,16 @@ export async function requestCoinPackagePurchase(pkg: CoinPackage): Promise<Bill
     const message = error instanceof Error ? error.message : 'پرداخت در مایکت ناموفق بود.';
     return { status: 'failed', message };
   }
+}
+
+/**
+ * Opens Android internet settings and resumes only after the user returns.
+ * The native plugin verifies connectivity and refreshes Myket billing first.
+ */
+export async function openInternetSettingsAndWait(): Promise<boolean> {
+  if (Capacitor.getPlatform() !== 'android') return false;
+  const result = await MyketBilling.openInternetSettings();
+  return result.connected === true;
 }
 
 /** Returns Myket's verified, still-unconsumed products after an interrupted app run. */

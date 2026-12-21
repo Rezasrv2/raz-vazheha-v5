@@ -276,6 +276,12 @@ if (!manifestText.includes('${marketPermission}')) {
     '$&\n    <uses-permission android:name="${marketPermission}" />\n    <queries><package android:name="${marketApplicationId}" /></queries>',
   );
 }
+if (!manifestText.includes('android.permission.ACCESS_NETWORK_STATE')) {
+  manifestText = manifestText.replace(
+    /<manifest([^>]*)>/,
+    '$&\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+  );
+}
 fs.writeFileSync(manifestPath, manifestText, 'utf8');
 
 const proguardPath = path.join('android', 'app', 'proguard-rules.pro');

@@ -1,10 +1,21 @@
 package __APP_ID__;
 
+import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
+import android.os.Build;
+import android.provider.Settings;
+
+import androidx.activity.result.ActivityResult;
+
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.util.Arrays;
@@ -31,22 +42,136 @@ public class MyketBillingPlugin extends Plugin {
     @Override
     public void load() {
         super.load();
+        initializeBilling(null);
+    }
+
+    /**
+     * Recreates the helper when the app returns from Android network settings.
+     * This also recovers cleanly when the first setup happened while offline.
+     */
+    private void initializeBilling(final PluginCall waitingCall) {
+        IabHelper previous = billingHelper;
+        billingHelper = null;
+        billingReady = false;
+
+        if (previous != null) {
+            try {
+                previous.dispose();
+            } catch (Exception ignored) {
+                // A failed or partially initialized helper may already be disposed.
+            }
+        }
+
         try {
-            billingHelper = new IabHelper(getContext(), BuildConfig.IAB_PUBLIC_KEY);
-            billingHelper.enableDebugLogging(BuildConfig.DEBUG, TAG);
-            billingHelper.startSetup(new IabHelper.OnIabSetupFinishedListener() {
+            final IabHelper helper = new IabHelper(getContext(), BuildConfig.IAB_PUBLIC_KEY);
+            billingHelper = helper;
+            helper.enableDebugLogging(BuildConfig.DEBUG, TAG);
+            helper.startSetup(new IabHelper.OnIabSetupFinishedListener() {
                 @Override
                 public void onIabSetupFinished(IabResult result) {
+                    if (billingHelper != helper) return;
+
                     billingReady = result != null && result.isSuccess();
                     if (!billingReady) {
                         setupError = "راه‌اندازی پرداخت مایکت انجام نشد: " + String.valueOf(result);
+                    } else {
+                        setupError = "";
+                    }
+
+                    if (waitingCall != null) {
+                        if (billingReady) {
+                            JSObject response = new JSObject();
+                            response.put("connected", true);
+                            waitingCall.resolve(response);
+                        } else {
+                            waitingCall.reject(
+                                "اینترنت روشن است، اما اتصال به مایکت برقرار نشد. مایکت را بررسی و دوباره تلاش کن."
+                            );
+                        }
                     }
                 }
             });
         } catch (Exception error) {
             billingReady = false;
             setupError = "راه‌اندازی SDK مایکت با خطا روبه‌رو شد.";
+            if (waitingCall != null) {
+                waitingCall.reject(setupError);
+            }
         }
+    }
+
+    private boolean hasInternetConnection() {
+        try {
+            ConnectivityManager manager = (ConnectivityManager)
+                getContext().getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (manager == null) return false;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network activeNetwork = manager.getActiveNetwork();
+                if (activeNetwork == null) return false;
+
+                NetworkCapabilities capabilities = manager.getNetworkCapabilities(activeNetwork);
+                return capabilities != null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            }
+
+            NetworkInfo activeInfo = manager.getActiveNetworkInfo();
+            return activeInfo != null && activeInfo.isConnected();
+        } catch (SecurityException error) {
+            return false;
+        }
+    }
+
+    @PluginMethod
+    public void isInternetAvailable(PluginCall call) {
+        JSObject response = new JSObject();
+        response.put("connected", hasInternetConnection());
+        call.resolve(response);
+    }
+
+    @PluginMethod
+    public void openInternetSettings(PluginCall call) {
+        if (hasInternetConnection()) {
+            initializeBilling(call);
+            return;
+        }
+
+        Intent intent;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            intent = new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
+        } else {
+            intent = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+        }
+
+        try {
+            startActivityForResult(call, intent, "onInternetSettingsResult");
+        } catch (Exception error) {
+            try {
+                startActivityForResult(
+                    call,
+                    new Intent(Settings.ACTION_SETTINGS),
+                    "onInternetSettingsResult"
+                );
+            } catch (Exception fallbackError) {
+                call.reject("باز کردن تنظیمات اینترنت گوشی ممکن نشد.");
+            }
+        }
+    }
+
+    @ActivityCallback
+    private void onInternetSettingsResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+
+        if (!hasInternetConnection()) {
+            JSObject response = new JSObject();
+            response.put("connected", false);
+            call.resolve(response);
+            return;
+        }
+
+        // Reconnect the billing SDK after the user enables Wi-Fi or mobile data.
+        initializeBilling(call);
     }
 
     private boolean ensureReady(PluginCall call) {
@@ -68,10 +193,19 @@ public class MyketBillingPlugin extends Plugin {
             call.reject("شناسه بسته سکه معتبر نیست.");
             return;
         }
-        if (!ensureReady(call)) return;
+        if (billingHelper == null) {
+            try {
+                billingHelper = new IabHelper(getContext(), BuildConfig.IAB_PUBLIC_KEY);
+                billingHelper.enableDebugLogging(BuildConfig.DEBUG, TAG);
+            } catch (Exception error) {
+                call.reject("راه‌اندازی SDK مایکت با خطا روبه‌رو شد.");
+                return;
+            }
+        }
 
         try {
-            billingHelper.launchPurchaseFlow(
+            final IabHelper helper = billingHelper;
+            helper.launchPurchaseFlow(
                 getActivity(),
                 sku,
                 new IabHelper.OnIabPurchaseFinishedListener() {
@@ -81,6 +215,9 @@ public class MyketBillingPlugin extends Plugin {
                             call.reject("پرداخت مایکت کامل نشد: " + String.valueOf(result));
                             return;
                         }
+                        billingReady = true;
+                        setupError = "";
+
                         if (!sku.equals(purchase.getSku()) ||
                             purchase.getToken() == null ||
                             purchase.getToken().trim().isEmpty()) {
