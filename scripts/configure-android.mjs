@@ -151,42 +151,39 @@ if (!fs.existsSync(settingsGradle)) {
   throw new Error('Android settings.gradle not found after Capacitor sync.');
 }
 let settingsText = fs.readFileSync(settingsGradle, 'utf8');
-// Capacitor's root build.gradle declares Google/Maven repositories at project level.
-// Prefer those project repositories and add Myket to the same repository block.
-settingsText = settingsText.replace(
-  /RepositoriesMode\.(?:FAIL_ON_PROJECT_REPOS|PREFER_SETTINGS)/g,
-  'RepositoriesMode.PREFER_PROJECT',
-);
-if (!settingsText.includes('https://maven.myket.ir')) {
-  const dependencyPos = settingsText.indexOf('dependencyResolutionManagement');
-  if (dependencyPos >= 0) {
-    const repoPos = settingsText.indexOf('repositories {', dependencyPos);
-    const centralPos = repoPos >= 0 ? settingsText.indexOf('mavenCentral()', repoPos) : -1;
-    if (centralPos >= 0) {
-      const at = centralPos + 'mavenCentral()'.length;
-      settingsText = settingsText.slice(0, at) +
-        "\n        maven { url 'https://maven.myket.ir' }" +
-        settingsText.slice(at);
-    } else {
-      throw new Error('Myket dependency repository block was not found.');
+
+// Remove dependencyResolutionManagement so Gradle uses the single project-level
+// repository list below. Capacitor's generated root build.gradle already declares
+// Google and Maven Central; Myket is added to that same allprojects block.
+function removeGradleBlock(source, blockName) {
+  const marker = blockName + ' {';
+  const startAt = source.indexOf(marker);
+  if (startAt < 0) return source;
+
+  const openAt = source.indexOf('{', startAt);
+  let depth = 0;
+  let endAt = -1;
+  for (let i = openAt; i < source.length; i += 1) {
+    if (source[i] === '{') depth += 1;
+    else if (source[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        endAt = i + 1;
+        break;
+      }
     }
-  } else {
-    settingsText += `
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-        maven { url 'https://maven.myket.ir' }
-    }
-}
-`;
   }
-  fs.writeFileSync(settingsGradle, settingsText, 'utf8');
+
+  if (endAt < 0) {
+    throw new Error('Could not safely remove ' + blockName + ' block from settings.gradle.');
+  }
+  return source.slice(0, startAt) + source.slice(endAt);
 }
 
-// Ensure the Android root project can resolve Myket from the same repositories
-// block used by Capacitor's Google and Maven Central repositories.
+settingsText = removeGradleBlock(settingsText, 'dependencyResolutionManagement');
+if (settingsText.includes('dependencyResolutionManagement')) {
+  throw new Error('dependencyResolutionManagement is still present in settings.gradle.');
+}
 fs.writeFileSync(settingsGradle, settingsText, 'utf8');
 
 const rootBuildGradlePath = path.join('android', 'build.gradle');
@@ -203,7 +200,7 @@ if (!rootBuildGradle.includes('https://maven.myket.ir')) {
   if (repositoriesAt >= 0) {
     const insertAt = repositoriesAt + 'repositories {'.length;
     rootBuildGradle = rootBuildGradle.slice(0, insertAt) +
-      "\n        maven { url 'https://maven.myket.ir' }" +
+      "\\n        maven { url 'https://maven.myket.ir' }" +
       rootBuildGradle.slice(insertAt);
   } else {
     rootBuildGradle += `
