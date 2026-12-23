@@ -1,0 +1,125 @@
+name: Export 800 Persian Game Stages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/export-800-levels.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  export-stages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest game source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate the exact 800 game stages
+        run: |
+          node --import tsx --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          import { getAllLevels, getRegionForLevel, TOTAL_LEVELS } from './src/game/levels.ts';
+
+          const stages = getAllLevels().map((level) => {
+            const region = getRegionForLevel(level.id);
+            return {
+              stage: level.id,
+              region: region.name,
+              regionId: level.regionId,
+              difficulty: level.difficultyLabel,
+              wheelLetters: level.letters,
+              answerWords: level.words.map((word) => word.word),
+              bonusWords: level.extraWords,
+              rewardCoins: level.rewardCoins,
+              hint: level.titleHint,
+              grid: {
+                rows: level.rows,
+                columns: level.cols,
+                cells: level.cells,
+                placedWords: level.words,
+              },
+            };
+          });
+
+          if (stages.length !== TOTAL_LEVELS || stages.some((stage, index) => stage.stage !== index + 1)) {
+            throw new Error('Export validation failed: expected exactly stages 1 through 800.');
+          }
+
+          const document = {
+            game: 'راز واژه‌ها',
+            version: '5.0.0',
+            totalStages: stages.length,
+            source: 'Generated from the game source on the main branch.',
+            stages,
+          };
+
+          writeFileSync('raz-vazheha-800-stages.json', JSON.stringify(document, null, 2), 'utf8');
+
+          const textLines = [
+            'راز واژه‌ها — فهرست ۸۰۰ مرحله',
+            'نسخه بازی: 5.0.0',
+            'در هر مرحله: حروف چرخ، جواب‌های اصلی، واژه‌های امتیازی و جایزه',
+            '',
+          ];
+
+          for (const stage of stages) {
+            textLines.push(
+              'مرحله ' + stage.stage + ' | ' + stage.region + ' | ' + stage.difficulty,
+              'حروف: ' + stage.wheelLetters.join(' - '),
+              'جواب‌ها: ' + stage.answerWords.join('، '),
+              'واژه‌های امتیازی: ' + stage.bonusWords.join('، '),
+              'جایزه: ' + stage.rewardCoins + ' سکه',
+              'راهنما: ' + stage.hint,
+              ''
+            );
+          }
+
+          writeFileSync('raz-vazheha-800-stages.txt', '\uFEFF' + textLines.join('\n'), 'utf8');
+
+          const csv = [
+            ['شماره مرحله', 'منطقه', 'درجه سختی', 'حروف چرخ', 'جواب‌های اصلی', 'واژه‌های امتیازی', 'جایزه سکه', 'راهنما'],
+            ...stages.map((stage) => [
+              stage.stage,
+              stage.region,
+              stage.difficulty,
+              stage.wheelLetters.join(' '),
+              stage.answerWords.join(' / '),
+              stage.bonusWords.join(' / '),
+              stage.rewardCoins,
+              stage.hint,
+            ]),
+          ];
+          const csvText = csv.map((row) =>
+            row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(',')
+          ).join('\r\n');
+          writeFileSync('raz-vazheha-800-stages.csv', '\uFEFF' + csvText, 'utf8');
+
+          console.log('Successfully exported ' + stages.length + ' stages.');
+          NODE
+
+      - name: Package the files
+        run: zip -q raz-vazheha-800-stages.zip raz-vazheha-800-stages.json raz-vazheha-800-stages.txt raz-vazheha-800-stages.csv
+
+      - name: Upload stage files
+        uses: actions/upload-artifact@v4
+        with:
+          name: raz-vazheha-800-stages
+          path: |
+            raz-vazheha-800-stages.json
+            raz-vazheha-800-stages.txt
+            raz-vazheha-800-stages.csv
+            raz-vazheha-800-stages.zip
+          if-no-files-found: error
+          retention-days: 30
