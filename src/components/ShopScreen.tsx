@@ -16,6 +16,9 @@ import {
 interface ShopScreenProps {
   progress: PlayerProgress;
   onBuyItem: (itemId: string) => void;
+  onBuyCoinPackage: (productId: string) => void;
+  coinPurchaseLoadingId: string | null;
+  canPurchaseCoins: boolean;
   onBack: () => void;
 }
 
@@ -50,6 +53,9 @@ function formatTxTime(ts: number): string {
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   progress,
   onBuyItem,
+  onBuyCoinPackage,
+  coinPurchaseLoadingId,
+  canPurchaseCoins,
   onBack,
 }) => {
   const [tab, setTab] = useState<ShopTab>('hints');
@@ -199,8 +205,13 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   key={pkg.id}
                   type="button"
                   data-testid={`coin-pack-${pkg.id}`}
-                  disabled
-                  className="panel-parchment relative rounded-[20px] p-3 flex flex-col items-center justify-between gap-2 text-center cursor-pointer active:scale-95 transition-transform min-h-[126px] hover:brightness-105"
+                  disabled={!canPurchaseCoins || coinPurchaseLoadingId !== null}
+                  onClick={() => onBuyCoinPackage(pkg.id)}
+                  className={`panel-parchment relative rounded-[20px] p-3 flex flex-col items-center justify-between gap-2 text-center transition-transform min-h-[126px] hover:brightness-105 ${
+                    !canPurchaseCoins || coinPurchaseLoadingId !== null
+                      ? 'opacity-65 cursor-not-allowed'
+                      : 'cursor-pointer active:scale-95'
+                  }`}
                 >
                   {pkg.badge && (
                     <span className="absolute -top-2.5 px-2 py-0.5 rounded-full bg-gradient-to-b from-emerald-500 to-emerald-700 border border-yellow-200 text-[9.5px] font-black text-white shadow">
@@ -215,11 +226,16 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   </div>
                   <p className="text-[11px] font-bold text-[#6e3d19]">سکه طلایی</p>
                   <div className="w-full py-1.5 rounded-xl bg-[#4a260a] border border-amber-300 text-amber-100 font-black text-xs tabular-nums">
-                    {pkg.priceLabel}
+                    {coinPurchaseLoadingId === pkg.id ? 'در حال خرید...' : pkg.priceLabel}
                   </div>
                 </button>
               ))}
             </div>
+            {!canPurchaseCoins && (
+              <p className="text-center text-[10px] leading-5 font-bold text-cyan-100/80">
+                خرید بسته‌های سکه فقط در نسخه اندرویدی بازی امکان‌پذیر است.
+              </p>
+            )}
           </>
         )}
 

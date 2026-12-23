@@ -20,6 +20,14 @@ import { ShopScreen } from './components/ShopScreen';
 import { FloatingPetals, GameToast, ToastMessage } from './components/ui/PersianChrome';
 import { WheelScreen } from './components/WheelScreen';
 import { audioEngine } from './game/audio';
+import { COIN_PACKAGES } from './game/coinPackages';
+import {
+  consumeBazaarPurchase,
+  getCoinPackageForBazaarPurchase,
+  getPendingBazaarCoinPurchases,
+  purchaseBazaarCoinPackage,
+} from './game/bazaarBilling';
+import type { PurchaseInfo } from 'capacitor-poolakey';
 import { getLevelById, TOTAL_LEVELS } from './game/levels';
 import { toPersianDigits } from './game/persian';
 import {
@@ -50,6 +58,7 @@ import mapPreloadBg from './assets/images/persian_map_bg_1797676043417.jpg';
 export default function App() {
   const [initialProgress] = useState<PlayerProgress>(() => loadProgress());
   const [progress, setProgress] = useState<PlayerProgress>(initialProgress);
+  const [coinPurchaseLoadingId, setCoinPurchaseLoadingId] = useState<string | null>(null);
   const [screen, setScreen] = useState<GameScreen>('home');
   const [activeLevelId, setActiveLevelId] = useState<number>(initialProgress.currentLevel);
   const [previousScreen, setPreviousScreen] = useState<GameScreen>('home');
@@ -608,6 +617,80 @@ export default function App() {
     [progress, showToast],
   );
 
+
+  // Credit only verified Bazaar purchases. Save the purchase token with the balance
+  // before consumption, so an interrupted consume can be retried without double credit.
+  const applyVerifiedBazaarPurchase = useCallback(async (purchase: PurchaseInfo): Promise<boolean> => {
+    const coinPackage = getCoinPackageForBazaarPurchase(purchase);
+    const purchaseToken = purchase?.purchaseToken?.trim();
+    if (!coinPackage || !purchaseToken) {
+      throw new Error('اطلاعات خرید کافه‌بازار معتبر نیست.');
+    }
+
+    const currentProgress = loadProgress();
+    const alreadyCredited = currentProgress.bazaarPurchaseTokens.includes(purchaseToken);
+
+    if (!alreadyCredited) {
+      const updatedProgress: PlayerProgress = {
+        ...currentProgress,
+        coins: currentProgress.coins + coinPackage.coins,
+        coinHistory: appendCoinTransaction(
+          currentProgress.coinHistory,
+          coinPackage.coins,
+          `خرید بسته ${toPersianDigits(coinPackage.coins)} سکه از کافه‌بازار`,
+          'shop',
+        ),
+        bazaarPurchaseTokens: [...currentProgress.bazaarPurchaseTokens, purchaseToken].slice(-2000),
+      };
+      saveProgress(updatedProgress);
+      setProgress(updatedProgress);
+      audioEngine.playCoin();
+    }
+
+    try {
+      await consumeBazaarPurchase(purchaseToken);
+    } catch {
+      // The unconsumed purchase is checked again on the next purchase attempt.
+    }
+
+    return !alreadyCredited;
+  }, []);
+
+  const handleBuyCoinPackage = useCallback(async (productId: string) => {
+    if (Capacitor.getPlatform() !== 'android') {
+      showToast('خرید سکه فقط در نسخه اندرویدی بازی امکان‌پذیر است.', 'info');
+      return;
+    }
+
+    const selectedPackage = COIN_PACKAGES.find((item) => item.id === productId);
+    if (!selectedPackage || coinPurchaseLoadingId !== null) return;
+
+    setCoinPurchaseLoadingId(productId);
+    try {
+      const pendingPurchases = await getPendingBazaarCoinPurchases();
+      for (const pendingPurchase of pendingPurchases) {
+        await applyVerifiedBazaarPurchase(pendingPurchase);
+      }
+
+      const purchase = await purchaseBazaarCoinPackage(productId);
+      const credited = await applyVerifiedBazaarPurchase(purchase);
+      if (credited) {
+        showToast(`${toPersianDigits(selectedPackage.coins)} سکه با موفقیت به بازی اضافه شد.`, 'success');
+      } else {
+        showToast('این خرید قبلاً ثبت شده بود؛ سکه دوباره اضافه نشد.', 'info');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+      if (message.includes('cancel')) {
+        showToast('خرید لغو شد.', 'info');
+      } else {
+        showToast('پرداخت انجام نشد. اتصال اینترنت و نصب بودن کافه‌بازار را بررسی کنید و دوباره تلاش کنید.', 'error');
+      }
+    } finally {
+      setCoinPurchaseLoadingId(null);
+    }
+  }, [applyVerifiedBazaarPurchase, coinPurchaseLoadingId, showToast]);
+
   const handleClaimMission = useCallback(
     (missionId: MissionDef['id']) => {
       const res = claimMissionReward(progress, missionId);
@@ -748,6 +831,9 @@ export default function App() {
           <ShopScreen
             progress={progress}
             onBuyItem={handleBuyItem}
+            onBuyCoinPackage={handleBuyCoinPackage}
+            coinPurchaseLoadingId={coinPurchaseLoadingId}
+            canPurchaseCoins={Capacitor.getPlatform() === 'android'}
             onBack={() => navigateTo(previousScreen === 'playing' ? 'playing' : 'home')}
           />
         )}

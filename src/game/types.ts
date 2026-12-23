@@ -123,6 +123,8 @@ export interface PlayerProgress {
   claimedAchievements: string[];
   claimedMissions: string[];
   coinHistory: CoinTransaction[];
+  /** Purchase tokens already credited on this device to prevent duplicate coin grants. */
+  bazaarPurchaseTokens: string[];
   streakDays: number;
   lastActiveDate: string | null;
 }

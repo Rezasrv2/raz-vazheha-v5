@@ -12,7 +12,7 @@ import {
   WheelSlice,
 } from './types';
 
-export const PROGRESS_VERSION = 5;
+export const PROGRESS_VERSION = 6;
 export const STAGE_COMPLETE_REWARD_COINS = 25;
 export const HIGH_STAGE_COMPLETE_REWARD_COINS = 75;
 export const HIGH_STAGE_REWARD_START_LEVEL = 501;
@@ -260,6 +260,7 @@ export function createInitialProgress(todayStr?: string): PlayerProgress {
     claimedAchievements: [],
     claimedMissions: [],
     coinHistory: [],
+    bazaarPurchaseTokens: [],
     streakDays: 1,
     lastActiveDate: today,
   };
