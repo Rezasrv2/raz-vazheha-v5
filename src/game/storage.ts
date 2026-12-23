@@ -187,9 +187,6 @@ export function sanitizeLoadedProgress(raw: unknown): PlayerProgress {
       ? data.claimedMissions.filter((id): id is string => typeof id === 'string')
       : [],
     coinHistory: sanitizeCoinHistory(data.coinHistory),
-    processedPurchaseTokens: Array.isArray(data.processedPurchaseTokens)
-      ? data.processedPurchaseTokens.filter((t): t is string => typeof t === 'string')
-      : [],
     streakDays: typeof data.streakDays === 'number' && data.streakDays >= 1 ? data.streakDays : 1,
     lastActiveDate: typeof data.lastActiveDate === 'string' ? data.lastActiveDate : base.lastActiveDate,
   };

@@ -123,7 +123,6 @@ export interface PlayerProgress {
   claimedAchievements: string[];
   claimedMissions: string[];
   coinHistory: CoinTransaction[];
-  processedPurchaseTokens: string[];
   streakDays: number;
   lastActiveDate: string | null;
 }
