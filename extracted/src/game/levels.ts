@@ -9,6 +9,7 @@ import {
   splitPersianLetters,
 } from './persian';
 import {
+  PERSIAN_DICTIONARY_SET,
   PERSIAN_DICTIONARY_WORDS,
   TARGET_ANSWER_BANK,
   THEMATIC_ANSWER_BANK,
@@ -206,108 +207,15 @@ function getTierSpec(levelId: number): {
   rewardCoins: number;
 } {
   const difficultyLabel = getDifficultyBandLabel(levelId);
-  if (levelId <= 50) {
-    // مراحل ابتدایی: ۴ تا ۶ کلمه واقعی و متنوع
-    return {
-      difficulty: 'very_easy',
-      difficultyLabel,
-      minLetters: 4,
-      maxLetters: 5,
-      minWords: 4,
-      maxWords: 6,
-      minWordLen: 2,
-      rewardCoins: 25,
-    };
-  }
-  if (levelId <= 150) {
-    // مراحل آسان رو به متوسط: ۵ تا ۷ کلمه
-    return {
-      difficulty: 'easy',
-      difficultyLabel,
-      minLetters: 4,
-      maxLetters: 6,
-      minWords: 5,
-      maxWords: 7,
-      minWordLen: 2,
-      rewardCoins: 25,
-    };
-  }
-  if (levelId <= 250) {
-    // مراحل متوسط: ۵ تا ۸ کلمه
-    return {
-      difficulty: 'medium',
-      difficultyLabel,
-      minLetters: 5,
-      maxLetters: 6,
-      minWords: 5,
-      maxWords: 8,
-      minWordLen: 3,
-      rewardCoins: 25,
-    };
-  }
-  if (levelId <= 350) {
-    // مراحل پیشرفته: ۶ تا ۹ کلمه
-    return {
-      difficulty: 'medium_hard',
-      difficultyLabel,
-      minLetters: 5,
-      maxLetters: 7,
-      minWords: 6,
-      maxWords: 9,
-      minWordLen: 3,
-      rewardCoins: 25,
-    };
-  }
-  if (levelId <= 500) {
-    // مراحل دشوار ۱ تا ۵۰۰: ۶ تا ۱۰ کلمه (جایزه دقیق ۲۵ سکه)
-    return {
-      difficulty: 'hard',
-      difficultyLabel,
-      minLetters: 6,
-      maxLetters: 7,
-      minWords: 6,
-      maxWords: 10,
-      minWordLen: 3,
-      rewardCoins: 25,
-    };
-  }
-  if (levelId <= 600) {
-    // مراحل جدید ۵۰۱ تا ۶۰۰: ۴ تا ۷ کلمه متنوع و چالش‌برانگیز (جایزه دقیق ۷۵ سکه)
-    return {
-      difficulty: 'hard',
-      difficultyLabel,
-      minLetters: 5,
-      maxLetters: 7,
-      minWords: 4,
-      maxWords: 7,
-      minWordLen: 3,
-      rewardCoins: 75,
-    };
-  }
-  if (levelId <= 700) {
-    // مراحل ۶۰۱ تا ۷۰۰: ۵ تا ۸ کلمه (جایزه دقیق ۷۵ سکه)
-    return {
-      difficulty: 'hard',
-      difficultyLabel,
-      minLetters: 6,
-      maxLetters: 7,
-      minWords: 5,
-      maxWords: 8,
-      minWordLen: 3,
-      rewardCoins: 75,
-    };
-  }
-  // مراحل ۷۰۱ تا ۸۰۰: ۶ تا ۸ کلمه نخبه و افسانه‌ای (جایزه دقیق ۷۵ سکه)
-  return {
-    difficulty: 'hard',
-    difficultyLabel,
-    minLetters: 6,
-    maxLetters: 7,
-    minWords: 6,
-    maxWords: 8,
-    minWordLen: 3,
-    rewardCoins: 75,
-  };
+  // سختی در بازه‌های دقیق صدمرحله‌ای افزایش می‌یابد.
+  if (levelId <= 100) return { difficulty: 'very_easy', difficultyLabel, minLetters: 4, maxLetters: 5, minWords: 4, maxWords: 6, minWordLen: 2, rewardCoins: 25 };
+  if (levelId <= 200) return { difficulty: 'easy', difficultyLabel, minLetters: 4, maxLetters: 5, minWords: 5, maxWords: 7, minWordLen: 2, rewardCoins: 25 };
+  if (levelId <= 300) return { difficulty: 'medium', difficultyLabel, minLetters: 5, maxLetters: 6, minWords: 5, maxWords: 7, minWordLen: 3, rewardCoins: 25 };
+  if (levelId <= 400) return { difficulty: 'medium_hard', difficultyLabel, minLetters: 5, maxLetters: 6, minWords: 6, maxWords: 8, minWordLen: 3, rewardCoins: 25 };
+  if (levelId <= 500) return { difficulty: 'hard', difficultyLabel, minLetters: 6, maxLetters: 7, minWords: 6, maxWords: 8, minWordLen: 3, rewardCoins: 25 };
+  if (levelId <= 600) return { difficulty: 'hard', difficultyLabel, minLetters: 6, maxLetters: 7, minWords: 6, maxWords: 8, minWordLen: 3, rewardCoins: 75 };
+  if (levelId <= 700) return { difficulty: 'hard', difficultyLabel, minLetters: 6, maxLetters: 7, minWords: 7, maxWords: 9, minWordLen: 3, rewardCoins: 75 };
+  return { difficulty: 'hard', difficultyLabel, minLetters: 6, maxLetters: 7, minWords: 8, maxWords: 10, minWordLen: 3, rewardCoins: 75 };
 }
 
 interface CuratedLevelBlueprint {
@@ -322,15 +230,15 @@ interface CuratedLevelBlueprint {
  */
 const CURATED_BLUEPRINTS: CuratedLevelBlueprint[] = [
   { id: 1, letters: ['ب', 'ه', 'ا', 'ر'], words: ['بار', 'ابر', 'راه', 'بهار'], titleHint: 'آغاز سفر واژه‌ها' },
-  { id: 2, letters: ['ب', 'ا', 'ر', 'ا', 'ن'], words: ['ابر', 'بار', 'ران', 'انار', 'باران'], titleHint: 'نم‌نم باران' },
-  { id: 3, letters: ['س', 'ت', 'ا', 'ر', 'ه'], words: ['سار', 'تار', 'راست', 'ستار', 'ستاره'], titleHint: 'ستاره شب' },
-  { id: 4, letters: ['ک', 'ت', 'ا', 'ب', 'ی'], words: ['تاب', 'تاک', 'بیت', 'کتاب'], titleHint: 'یار دانا' },
-  { id: 5, letters: ['د', 'ر', 'ی', 'ا', 'ی'], words: ['یار', 'یاد', 'دیر', 'راد', 'دریا'], titleHint: 'آبی بی‌کران' },
-  { id: 6, letters: ['ب', 'ا', 'ز', 'ا', 'ر'], words: ['باز', 'راز', 'زار', 'ابزار', 'بازار'], titleHint: 'بازار کهن' },
-  { id: 7, letters: ['س', 'ا', 'ل', 'ا', 'ر'], words: ['سال', 'سار', 'لار', 'راس', 'سالار'], titleHint: 'سربلند' },
-  { id: 8, letters: ['م', 'ه', 'ت', 'ا', 'ب'], words: ['ماه', 'تاب', 'مات', 'بام', 'مهتاب'], titleHint: 'نور ماه' },
-  { id: 9, letters: ['س', 'ف', 'ی', 'د', 'ه'], words: ['دید', 'سد', 'سفید', 'سیب'], titleHint: 'سپیده صبح' },
-  { id: 10, letters: ['ن', 'س', 'ی', 'م', 'ا'], words: ['اسم', 'نام', 'سیم', 'یاس', 'نسیم', 'آمین'], titleHint: 'نسیم باغ' },
+  { id: 2, letters: ['د', 'ا', 'ن', 'ه'], words: ['ده', 'نه', 'دهن', 'دانه'], titleHint: 'دانه‌های امید' },
+  { id: 3, letters: ['ک', 'ت', 'ا', 'ب'], words: ['با', 'تا', 'تاب', 'تاک', 'کتاب'], titleHint: 'یار دانا' },
+  { id: 4, letters: ['د', 'ر', 'ی', 'ا'], words: ['را', 'یار', 'دار', 'دیر', 'دریا'], titleHint: 'آبی بی‌کران' },
+  { id: 5, letters: ['ب', 'ا', 'ز', 'ا', 'ر'], words: ['باز', 'راز', 'بار', 'ابزار', 'بازار'], titleHint: 'بازار کهن' },
+  { id: 6, letters: ['م', 'ه', 'ت', 'ا', 'ب'], words: ['ماه', 'تاب', 'مات', 'بام', 'مهتاب'], titleHint: 'نور ماه' },
+  { id: 7, letters: ['س', 'ر', 'د', 'ی'], words: ['سر', 'در', 'دیر', 'سیر', 'سردی'], titleHint: 'هوای خنک' },
+  { id: 8, letters: ['م', 'د', 'ر', 'س', 'ه'], words: ['سر', 'در', 'درس', 'مرد', 'مدرسه'], titleHint: 'روزهای دانایی' },
+  { id: 9, letters: ['پ', 'ر', 'ن', 'د', 'ه'], words: ['پر', 'در', 'پند', 'ده', 'پرنده'], titleHint: 'پرواز در آسمان' },
+  { id: 10, letters: ['ش', 'ب', 'ا', 'ن', 'ه'], words: ['شب', 'به', 'نه', 'شانه', 'شبانه'], titleHint: 'آرامش شب' },
   { id: 27, letters: ['ب', 'ه', 'ا', 'ر', 'ی'], words: ['بار', 'ابر', 'راه', 'یار', 'بهار', 'بهاری'], titleHint: 'فصل شکوفه‌ها' },
 ];
 
@@ -433,7 +341,12 @@ function sanitizeBlueprint(bp: CuratedLevelBlueprint): { letters: string[]; word
   const seen = new Set<string>();
   for (const w of bp.words) {
     const norm = normalizePersian(w);
-    if (norm.length >= 2 && !seen.has(norm) && canFormWord(norm, counts)) {
+    if (
+      norm.length >= 2 &&
+      PERSIAN_DICTIONARY_SET.has(norm) &&
+      !seen.has(norm) &&
+      canFormWord(norm, counts)
+    ) {
       seen.add(norm);
       words.push(norm);
     }
@@ -664,11 +577,11 @@ function generateAll800Levels(): LevelData[] {
     const region = getRegionForLevel(id);
     const preferredOrder: number[] = [];
 
-    if (id <= 50) preferredOrder.push(4, 5, 6);
-    else if (id <= 150) preferredOrder.push(5, 4, 6, 7);
-    else if (id <= 250) preferredOrder.push(5, 6, 7, 4);
-    else if (id <= 350) preferredOrder.push(6, 5, 7, 4);
-    else preferredOrder.push(6, 7, 5, 4);
+    if (id <= 100) preferredOrder.push(4, 5);
+    else if (id <= 200) preferredOrder.push(5, 4);
+    else if (id <= 300) preferredOrder.push(5, 6);
+    else if (id <= 400) preferredOrder.push(6, 5);
+    else preferredOrder.push(6, 7, 5);
 
     let picked: { cand: CandidateRoot; chosenWords: string[] } | null = null;
     for (const len of preferredOrder) {
@@ -797,16 +710,17 @@ function generateAll800Levels(): LevelData[] {
 
   // Pick a candidate for each level 501..800 strictly respecting [4, 8] words and tier difficulty
   let advUsed = new Set<string>();
-  const pickAdvCandidate = (minDesired: number, maxWords: number, preferLen: number): { cand: CandidateRoot; chosenWords: string[] } | null => {
+  const pickAdvCandidate = (minDesired: number, maxWords: number, preferLen: number, minWordLen: number): { cand: CandidateRoot; chosenWords: string[] } | null => {
     // Pass 1: match preferred wheel length & minDesired words
     for (const pass of [0, 1, 2]) {
       for (const cand of advOrdered) {
         if (advUsed.has(cand.sig) || usedSignatures.has(cand.sig)) continue;
         if (pass === 0 && cand.letters.length < preferLen) continue;
         const reqMin = pass < 2 ? minDesired : 4;
-        if (cand.targetWords.length < reqMin) continue;
+        const eligibleWords = cand.targetWords.filter((word) => word.length >= minWordLen || word === cand.root);
+        if (eligibleWords.length < reqMin) continue;
 
-        const sorted = [...cand.targetWords].sort((a, b) => {
+        const sorted = [...eligibleWords].sort((a, b) => {
           if (a === cand.root) return -1;
           if (b === cand.root) return 1;
           return b.length - a.length || a.localeCompare(b, 'fa');
@@ -832,8 +746,8 @@ function generateAll800Levels(): LevelData[] {
   for (let id = 501; id <= TOTAL_LEVELS; id++) {
     const tier = getTierSpec(id);
     const region = getRegionForLevel(id);
-    const preferLen = id <= 600 ? 5 : 6;
-    const picked = pickAdvCandidate(tier.minWords, tier.maxWords, preferLen);
+    const preferLen = id <= 700 ? 6 : 7;
+    const picked = pickAdvCandidate(tier.minWords, tier.maxWords, preferLen, tier.minWordLen);
     if (!picked) {
       throw new Error(`Unable to generate unique advanced Persian level ${id}`);
     }

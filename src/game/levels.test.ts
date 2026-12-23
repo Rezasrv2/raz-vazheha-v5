@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateCrossword } from './crossword';
-import { getAllLevels, getLevelById, REGIONS, TOTAL_LEVELS } from './levels';
+import { getAllLevels, getDifficultyBandLabel, getLevelById, REGIONS, TOTAL_LEVELS } from './levels';
+import { PERSIAN_DICTIONARY_SET } from './persianDictionary';
 import { canFormWord, countLetters, letterSignature, normalizePersian } from './persian';
 import { THEMATIC_PERSIAN_CATEGORIES } from './thematicWords';
 
@@ -46,17 +47,20 @@ test('generates exactly 800 distinct, valid, solvable Persian levels with exact 
 
     if (level.id <= 500) {
       assert.equal(level.rewardCoins, 25, `Level ${level.id} should reward 25 coins`);
-      assert.ok(
-        level.words.length >= 4 && level.words.length <= 10,
-        `Level ${level.id} word count ${level.words.length} outside [4, 10]`,
-      );
     } else {
       assert.equal(level.rewardCoins, 75, `Level ${level.id} should reward 75 coins`);
-      assert.ok(
-        level.words.length >= 4 && level.words.length <= 8,
-        `Level ${level.id} word count ${level.words.length} outside [4, 8]`,
-      );
     }
+
+    const expectedRange =
+      level.id <= 100 ? [4, 6] :
+      level.id <= 200 ? [5, 7] :
+      level.id <= 300 ? [5, 7] :
+      level.id <= 600 ? [6, 8] :
+      level.id <= 700 ? [7, 9] : [8, 10];
+    assert.ok(
+      level.words.length >= expectedRange[0] && level.words.length <= expectedRange[1],
+      `Level ${level.id} word count ${level.words.length} outside [${expectedRange[0]}, ${expectedRange[1]}]`,
+    );
 
     // Ensure zero duplicate letter-multiset signatures across ALL 800 levels
     const sig = letterSignature(level.letters);
@@ -104,11 +108,11 @@ test('Stage 1, Stage 27, Stage 501, and Stage 800 remain curated and valid', () 
 
   const lv501 = getLevelById(501);
   assert.equal(lv501.rewardCoins, 75);
-  assert.ok(lv501.words.length >= 4 && lv501.words.length <= 8);
+  assert.ok(lv501.words.length >= 6 && lv501.words.length <= 8);
 
   const lv800 = getLevelById(800);
   assert.equal(lv800.rewardCoins, 75);
-  assert.ok(lv800.words.length >= 4 && lv800.words.length <= 8);
+  assert.ok(lv800.words.length >= 8 && lv800.words.length <= 10);
 });
 
 test('difficulty scales across tiers from early to late stages (1-50 vs 501-800)', () => {
@@ -191,6 +195,43 @@ test('v5.0.0 enforces exact 8-band difficulty labels and letter-length integrity
         Array.from(w.normalized).length,
         `Level ${lv.id} word "${w.normalized}" length mismatch`,
       );
+    }
+  }
+});
+
+
+test('difficulty labels advance exactly every 100 levels', () => {
+  const boundaries: Array<[number, string]> = [
+    [1, 'بسیار آسان'], [100, 'بسیار آسان'],
+    [101, 'آسان'], [200, 'آسان'],
+    [201, 'متوسط'], [300, 'متوسط'],
+    [301, 'متوسط رو به سخت'], [400, 'متوسط رو به سخت'],
+    [401, 'سخت'], [500, 'سخت'],
+    [501, 'خیلی سخت'], [600, 'خیلی سخت'],
+    [601, 'حرفه‌ای'], [700, 'حرفه‌ای'],
+    [701, 'فوق‌سخت'], [800, 'فوق‌سخت'],
+  ];
+  for (const [level, expected] of boundaries) {
+    assert.equal(getDifficultyBandLabel(level), expected, `Unexpected difficulty at level ${level}`);
+  }
+});
+
+test('level answers and bonus words use only reviewed vocabulary', () => {
+  const levels = getAllLevels();
+  const rawFragments = ['آتا', 'آتی', 'آخد', 'کخ', 'رخی'];
+  for (const raw of rawFragments) {
+    assert.equal(PERSIAN_DICTIONARY_SET.has(normalizePersian(raw)), false, `Raw fragment ${raw} must not be accepted`);
+  }
+  const restoredWords = ['ابر', 'ارز', 'تحت', 'فضای', 'طلای'];
+  for (const word of restoredWords) {
+    assert.equal(PERSIAN_DICTIONARY_SET.has(normalizePersian(word)), true, `Valid word ${word} should remain available`);
+  }
+  for (const level of levels) {
+    for (const entry of level.words) {
+      assert.equal(PERSIAN_DICTIONARY_SET.has(entry.normalized), true, `Level ${level.id} contains an unreviewed answer: ${entry.normalized}`);
+    }
+    for (const entry of level.extraWords) {
+      assert.equal(PERSIAN_DICTIONARY_SET.has(entry), true, `Level ${level.id} contains an unreviewed bonus word: ${entry}`);
     }
   }
 });
