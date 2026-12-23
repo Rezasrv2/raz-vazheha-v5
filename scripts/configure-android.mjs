@@ -201,6 +201,32 @@ if (!poolakeyGradle.includes("classpath 'com.android.tools.build:gradle:9.4.1'")
 fs.writeFileSync(poolakeyGradlePath, poolakeyGradle, 'utf8');
 console.log('CafeBazaar Poolakey patched for AGP 9 built-in Kotlin.');
 
+/**
+ * Poolakey is hosted on JitPack. Gradle resolves a project dependency using
+ * the consuming app's repositories, so JitPack must be present in the root
+ * Android project's allprojects repository list as well as the plugin module.
+ */
+const rootAndroidGradlePath = path.join('android', 'build.gradle');
+if (!fs.existsSync(rootAndroidGradlePath)) {
+  throw new Error('Android root build.gradle not found: ' + rootAndroidGradlePath);
+}
+
+let rootAndroidGradle = fs.readFileSync(rootAndroidGradlePath, 'utf8');
+if (!rootAndroidGradle.includes("url = 'https://jitpack.io'")) {
+  const allProjectsRepositories = /allprojects\s*\{\s*repositories\s*\{/;
+  if (!allProjectsRepositories.test(rootAndroidGradle)) {
+    throw new Error('Could not locate allprojects.repositories in android/build.gradle');
+  }
+  rootAndroidGradle = rootAndroidGradle.replace(
+    allProjectsRepositories,
+    (block) => block + "\n        maven { url = 'https://jitpack.io' }"
+  );
+  fs.writeFileSync(rootAndroidGradlePath, rootAndroidGradle, 'utf8');
+}
+
+console.log('JitPack repository enabled for CafeBazaar Poolakey.');
+
+
 
 console.log('Android fullscreen configured.');
 console.log('New Raz Vazheha launcher icons installed.');
