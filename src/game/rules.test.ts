@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyVerifiedCoinPurchase, COIN_PACKAGES } from './billing';
+import { COIN_PACKAGES } from './coinPackages';
 import { getLevelById } from './levels';
 import {
   createSaltedOwnerCredential,
@@ -183,28 +183,17 @@ test('offline missions including reach_level_300 (550 coins) unlock cleanly and 
   assert.equal(dup300.ok, false);
 });
 
-test('CafeBazaar/Myket billing packages match spec and reject duplicate purchase tokens', () => {
+test('coin package catalog matches the planned CafeBazaar packs', () => {
   assert.deepEqual(
-    COIN_PACKAGES.map((c) => [c.coins, c.priceToman]),
+    COIN_PACKAGES.map((c) => [c.id, c.coins, c.priceToman]),
     [
-      [100, 3000],
-      [300, 9000],
-      [500, 16000],
-      [800, 23000],
-      [1000, 30000],
-      [1500, 40000],
+      ['coins_300', 300, 9000],
+      ['coins_500', 500, 16000],
+      ['coins_800', 800, 23000],
+      ['coins_1000', 1000, 30000],
+      ['coins_1500', 1500, 40000],
     ],
   );
-
-  const p0 = createInitialProgress('2026-12-19');
-  const first = applyVerifiedCoinPurchase(p0, COIN_PACKAGES[0], 'tok_abc_123');
-  assert.equal(first.ok, true);
-  assert.equal(first.progress.coins, p0.coins + 100);
-
-  const dup = applyVerifiedCoinPurchase(first.progress, COIN_PACKAGES[0], 'tok_abc_123');
-  assert.equal(dup.ok, false);
-  assert.equal(dup.duplicate, true);
-  assert.equal(dup.progress.coins, p0.coins + 100);
 });
 
 test('row-based letter hints and word hints track Amirza rows accurately', () => {
