@@ -2,17 +2,15 @@ import React, { useState } from 'react';
 import { COIN_PACKAGES } from '../game/coinPackages';
 import { formatPersianNumber, toPersianDigits } from '../game/persian';
 import { SHOP_ITEMS } from '../game/rules';
-import { CoinPackage, PlayerProgress, ShopItem } from '../game/types';
+import { PlayerProgress, ShopItem } from '../game/types';
 import { CoinIcon, LightbulbIcon } from './ui/OrnateIcons';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   History,
-  Info,
   Package,
   ScrollText,
   Sparkles,
-  X,
 } from 'lucide-react';
 
 interface ShopScreenProps {
@@ -55,10 +53,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   onBack,
 }) => {
   const [tab, setTab] = useState<ShopTab>('hints');
-  const [billingNotice, setBillingNotice] = useState<string | null>(null);
-  const handleCoinPackClick = (pkg: CoinPackage) => {
-    setBillingNotice(`خرید بسته ${formatPersianNumber(pkg.coins)} سکه در این نسخه غیرفعال است. پس از اتصال درگاه کافه‌بازار فعال خواهد شد.`);
-  };
 
   return (
     <div
@@ -199,20 +193,13 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
         {tab === 'coins' && (
           <>
-            <div className="rounded-2xl bg-[#04222c]/85 border border-amber-300/35 px-3 py-2 flex items-start gap-2 text-[11px] font-bold text-cyan-100 leading-relaxed">
-              <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-              <span>
-                درگاه خرید بسته‌های سکه در این نسخه حذف شده است و پس از اتصال درگاه کافه‌بازار فعال خواهد شد.
-              </span>
-            </div>
-
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               {COIN_PACKAGES.map((pkg) => (
                 <button
                   key={pkg.id}
                   type="button"
                   data-testid={`coin-pack-${pkg.id}`}
-                  onClick={() => handleCoinPackClick(pkg)}
+                  disabled
                   className="panel-parchment relative rounded-[20px] p-3 flex flex-col items-center justify-between gap-2 text-center cursor-pointer active:scale-95 transition-transform min-h-[126px] hover:brightness-105"
                 >
                   {pkg.badge && (
@@ -305,36 +292,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
         </button>
       </div>
 
-      {/* Honest Native Store Billing Notice Modal */}
-      {billingNotice && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#02141a]/80 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="وضعیت پرداخت"
-            className="panel-turquoise relative w-full max-w-[320px] rounded-[26px] p-5 text-center flex flex-col gap-3"
-          >
-            <button
-              type="button"
-              onClick={() => setBillingNotice(null)}
-              aria-label="بستن"
-              className="absolute -top-3 -left-3 w-9 h-9 rounded-full btn-gold flex items-center justify-center text-[#3b1905] cursor-pointer"
-            >
-              <X className="w-5 h-5 stroke-[3]" />
-            </button>
-            <Info className="w-10 h-10 text-amber-300 mx-auto" />
-            <h2 className="font-display text-xl text-amber-200">درگاه پرداخت در حال آماده‌سازی است</h2>
-            <p className="text-xs font-bold text-cyan-50 leading-relaxed">{billingNotice}</p>
-            <button
-              type="button"
-              onClick={() => setBillingNotice(null)}
-              className="btn-gold w-full py-2.5 rounded-xl text-[#3b1905] font-extrabold text-sm cursor-pointer"
-            >
-              متوجه شدم
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
