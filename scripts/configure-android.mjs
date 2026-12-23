@@ -159,89 +159,48 @@ if (!fs.existsSync(poolakeyGradlePath)) {
 
 let poolakeyGradle = fs.readFileSync(poolakeyGradlePath, 'utf8');
 
-function replacePoolakeyGradle(oldText, newText, description) {
-  if (poolakeyGradle.includes(oldText)) {
-    poolakeyGradle = poolakeyGradle.replace(oldText, newText);
-    return;
-  }
-  if (newText && poolakeyGradle.includes(newText)) return;
-  throw new Error('Could not apply CafeBazaar AGP 9 patch: ' + description);
-}
+// AGP 9 already provides built-in Kotlin. Remove the older standalone Kotlin Gradle plugin.
+poolakeyGradle = poolakeyGradle
+  .replace(/^\s*ext\.kotlin_version\s*=.*\r?\n/m, '')
+  .replace(/^\s*classpath "org\.jetbrains\.kotlin:kotlin-gradle-plugin:.*\r?\n/m, '')
+  .replace(/^\s*apply plugin: 'kotlin-android'\s*\r?\n/m, '')
+  .replace(/^\s*implementation "org\.jetbrains\.kotlin:kotlin-stdlib:.*\r?\n/m, '')
+  .replace(/^\s*kotlinOptions\s*\{\s*\r?\n\s*jvmTarget\s*=\s*JavaVersion\.VERSION_21\s*\r?\n\s*\}\s*\r?\n/m, '')
+  .replace(/project\.hasProperty\(/g, 'rootProject.hasProperty(')
+  .replace("classpath 'com.android.tools.build:gradle:8.13.0'", "classpath 'com.android.tools.build:gradle:9.4.1'")
+  .replace("'1.7.1'", "'1.8.0'")
+  .replace(
+    "compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36",
+    "compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37"
+  )
+  .replace(
+    "minSdkVersion rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24",
+    "minSdkVersion = rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26"
+  )
+  .replace(/^\s*targetSdkVersion rootProject\.hasProperty\('targetSdkVersion'\).*?\r?\n/m, '')
+  .replace("androidx.core:core-ktx:1.12.0", "androidx.core:core:1.19.1")
+  .replace("getDefaultProguardFile('proguard-android.txt')", "getDefaultProguardFile('proguard-android-optimize.txt')");
 
-replacePoolakeyGradle(
-  '    ext.kotlin_version = project.hasProperty("kotlin_version") ? rootProject.ext.kotlin_version : \'2.2.20\'\n',
-  '',
-  'remove standalone Kotlin version'
-);
-replacePoolakeyGradle(
-  '        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"\n',
-  '',
-  'remove standalone Kotlin Gradle plugin'
-);
-replacePoolakeyGradle(
-  "apply plugin: 'kotlin-android'\n",
-  '',
-  'remove duplicate kotlin-android plugin'
-);
-replacePoolakeyGradle(
-  '    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"\n',
-  '',
-  'remove standalone Kotlin stdlib'
-);
-replacePoolakeyGradle(
-  '    kotlinOptions {\n        jvmTarget = JavaVersion.VERSION_21\n    }\n',
-  '',
-  'use AGP 9 built-in Kotlin target compatibility'
-);
-replacePoolakeyGradle(
-  "classpath 'com.android.tools.build:gradle:8.13.0'",
-  "classpath 'com.android.tools.build:gradle:9.4.1'",
-  'align Android Gradle Plugin 9.4.1'
-);
-replacePoolakeyGradle(
-  "androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.1'",
-  "androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.8.0'",
-  'update AppCompat fallback'
-);
-replacePoolakeyGradle(
-  "compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36",
-  "compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37",
-  'use Capacitor 9 compile SDK lookup'
-);
-replacePoolakeyGradle(
-  "minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24",
-  "minSdkVersion = rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26",
-  'use Capacitor 9 minimum Android SDK'
-);
-replacePoolakeyGradle(
-  "        targetSdkVersion project.hasProperty('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 36\n",
-  '',
-  'remove library target SDK override'
-);
-replacePoolakeyGradle(
-  "androidx.core:core-ktx:1.12.0",
-  "androidx.core:core:1.19.1",
-  'replace legacy core-ktx dependency'
-);
-replacePoolakeyGradle(
-  "getDefaultProguardFile('proguard-android.txt')",
-  "getDefaultProguardFile('proguard-android-optimize.txt')",
-  'use AGP 9 ProGuard filename'
-);
-
-poolakeyGradle = poolakeyGradle.split('project.hasProperty(').join('rootProject.hasProperty(');
-fs.writeFileSync(poolakeyGradlePath, poolakeyGradle, 'utf8');
-
-if (
-  poolakeyGradle.includes("apply plugin: 'kotlin-android'") ||
-  poolakeyGradle.includes('kotlin-gradle-plugin') ||
-  poolakeyGradle.includes('kotlin-stdlib') ||
-  poolakeyGradle.includes('proguard-android.txt')
-) {
+const legacyPoolakeySettings = [
+  /apply plugin: 'kotlin-android'/,
+  /kotlin-gradle-plugin/,
+  /kotlin-stdlib/,
+  /kotlinOptions\s*\{/,
+  /proguard-android\.txt/,
+  /core-ktx:1\.12\.0/,
+];
+if (legacyPoolakeySettings.some((pattern) => pattern.test(poolakeyGradle))) {
   throw new Error('CafeBazaar Poolakey still contains legacy AGP 9-incompatible configuration.');
 }
 
+if (!poolakeyGradle.includes("classpath 'com.android.tools.build:gradle:9.4.1'") ||
+    !poolakeyGradle.includes("androidx.core:core:1.19.1")) {
+  throw new Error('CafeBazaar Poolakey AGP 9 migration did not complete.');
+}
+
+fs.writeFileSync(poolakeyGradlePath, poolakeyGradle, 'utf8');
 console.log('CafeBazaar Poolakey patched for AGP 9 built-in Kotlin.');
+
 
 console.log('Android fullscreen configured.');
 console.log('New Raz Vazheha launcher icons installed.');
