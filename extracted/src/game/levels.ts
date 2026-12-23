@@ -577,11 +577,9 @@ function generateAll800Levels(): LevelData[] {
     const region = getRegionForLevel(id);
     const preferredOrder: number[] = [];
 
-    if (id <= 100) preferredOrder.push(4, 5);
-    else if (id <= 200) preferredOrder.push(5, 4);
-    else if (id <= 300) preferredOrder.push(5, 6);
-    else if (id <= 400) preferredOrder.push(6, 5);
-    else preferredOrder.push(6, 7, 5);
+    // Keep 4-letter roots for the first 200 easy stages and reserve longer roots for later stages.
+    if (id <= 200) preferredOrder.push(4, 5);
+    else preferredOrder.push(5, 6, 7);
 
     let picked: { cand: CandidateRoot; chosenWords: string[] } | null = null;
     for (const len of preferredOrder) {
