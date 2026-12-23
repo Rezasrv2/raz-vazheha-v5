@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { COIN_PACKAGES, requestCoinPackagePurchase } from '../game/billing';
+import { COIN_PACKAGES } from '../game/coinPackages';
 import { formatPersianNumber, toPersianDigits } from '../game/persian';
 import { SHOP_ITEMS } from '../game/rules';
 import { CoinPackage, PlayerProgress, ShopItem } from '../game/types';
@@ -18,7 +18,6 @@ import {
 interface ShopScreenProps {
   progress: PlayerProgress;
   onBuyItem: (itemId: string) => void;
-  onVerifiedCoinPurchase: (pkg: CoinPackage, token: string) => void;
   onBack: () => void;
 }
 
@@ -53,23 +52,12 @@ function formatTxTime(ts: number): string {
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   progress,
   onBuyItem,
-  onVerifiedCoinPurchase,
   onBack,
 }) => {
   const [tab, setTab] = useState<ShopTab>('hints');
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
-  const [purchasingId, setPurchasingId] = useState<string | null>(null);
-
-  const handleCoinPackClick = async (pkg: CoinPackage) => {
-    setPurchasingId(pkg.id);
-    const result = await requestCoinPackagePurchase(pkg);
-    setPurchasingId(null);
-
-    if (result.status === 'success') {
-      onVerifiedCoinPurchase(pkg, result.purchaseToken);
-    } else {
-      setBillingNotice(result.message);
-    }
+  const handleCoinPackClick = (pkg: CoinPackage) => {
+    setBillingNotice(`خرید بسته ${formatPersianNumber(pkg.coins)} سکه در این نسخه غیرفعال است. پس از اتصال درگاه کافه‌بازار فعال خواهد شد.`);
   };
 
   return (
@@ -214,7 +202,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             <div className="rounded-2xl bg-[#04222c]/85 border border-amber-300/35 px-3 py-2 flex items-start gap-2 text-[11px] font-bold text-cyan-100 leading-relaxed">
               <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
               <span>
-                بسته‌های سکه در نسخه نهایی از طریق درگاه رسمی کافه‌بازار و مایکت پرداخت می‌شوند. بدون تأیید پرداخت، سکه‌ای اضافه نمی‌شود.
+                درگاه خرید بسته‌های سکه در این نسخه حذف شده است و پس از اتصال درگاه کافه‌بازار فعال خواهد شد.
               </span>
             </div>
 
@@ -224,7 +212,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   key={pkg.id}
                   type="button"
                   data-testid={`coin-pack-${pkg.id}`}
-                  disabled={purchasingId === pkg.id}
                   onClick={() => handleCoinPackClick(pkg)}
                   className="panel-parchment relative rounded-[20px] p-3 flex flex-col items-center justify-between gap-2 text-center cursor-pointer active:scale-95 transition-transform min-h-[126px] hover:brightness-105"
                 >
@@ -336,7 +323,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               <X className="w-5 h-5 stroke-[3]" />
             </button>
             <Info className="w-10 h-10 text-amber-300 mx-auto" />
-            <h2 className="font-display text-xl text-amber-200">پرداخت رسمی فروشگاه</h2>
+            <h2 className="font-display text-xl text-amber-200">درگاه پرداخت در حال آماده‌سازی است</h2>
             <p className="text-xs font-bold text-cyan-50 leading-relaxed">{billingNotice}</p>
             <button
               type="button"

@@ -18,7 +18,6 @@ import { ShopScreen } from './components/ShopScreen';
 import { FloatingPetals, GameToast, ToastMessage } from './components/ui/PersianChrome';
 import { WheelScreen } from './components/WheelScreen';
 import { audioEngine } from './game/audio';
-import { applyVerifiedCoinPurchase } from './game/billing';
 import { getLevelById, TOTAL_LEVELS } from './game/levels';
 import { toPersianDigits } from './game/persian';
 import {
@@ -586,24 +585,6 @@ export default function App() {
     [progress, showToast],
   );
 
-  const handleVerifiedCoinPurchase = useCallback(
-    (pkg: CoinPackage, token: string) => {
-      const res = applyVerifiedCoinPurchase(progress, pkg, token);
-      if (res.duplicate) {
-        showToast('این خرید قبلاً ثبت شده است', 'info');
-        return;
-      }
-      if (!res.ok) {
-        showToast('ثبت خرید انجام نشد', 'error');
-        return;
-      }
-      audioEngine.playCoin();
-      setProgress(res.progress);
-      showToast(`${toPersianDigits(pkg.coins)} سکه به حساب شما اضافه شد!`, 'bonus');
-    },
-    [progress, showToast],
-  );
-
   const handleClaimMission = useCallback(
     (missionId: MissionDef['id']) => {
       const res = claimMissionReward(progress, missionId);
@@ -744,7 +725,6 @@ export default function App() {
           <ShopScreen
             progress={progress}
             onBuyItem={handleBuyItem}
-            onVerifiedCoinPurchase={handleVerifiedCoinPurchase}
             onBack={() => navigateTo(previousScreen === 'playing' ? 'playing' : 'home')}
           />
         )}

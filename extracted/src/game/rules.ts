@@ -260,7 +260,6 @@ export function createInitialProgress(todayStr?: string): PlayerProgress {
     claimedAchievements: [],
     claimedMissions: [],
     coinHistory: [],
-    processedPurchaseTokens: [],
     streakDays: 1,
     lastActiveDate: today,
   };
