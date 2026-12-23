@@ -237,6 +237,38 @@ if (!rootAndroidGradle.includes("url = 'https://maven.scijava.org/content/reposi
   fs.writeFileSync(rootAndroidGradlePath, rootAndroidGradle, 'utf8');
 }
 
+
+/**
+ * Maven Central can temporarily rate-limit CI runners. Put the Google Cloud
+ * Storage mirror before Maven Central in both root and Poolakey repositories.
+ * Keep Maven Central as a fallback for artifacts not yet present on the mirror.
+ */
+const googleMavenMirror = "maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }";
+
+function addGoogleMavenMirror(filePath, source, description) {
+  if (!source.includes('mavenCentral()')) {
+    throw new Error('Could not locate Maven Central repository in ' + description);
+  }
+  if (!source.includes('https://maven-central.storage-download.googleapis.com/maven2/')) {
+    source = source.replaceAll('mavenCentral()', googleMavenMirror + '\n        mavenCentral()');
+    fs.writeFileSync(filePath, source, 'utf8');
+  }
+  return source;
+}
+
+rootAndroidGradle = addGoogleMavenMirror(
+  rootAndroidGradlePath,
+  rootAndroidGradle,
+  'android/build.gradle'
+);
+poolakeyGradle = addGoogleMavenMirror(
+  poolakeyGradlePath,
+  fs.readFileSync(poolakeyGradlePath, 'utf8'),
+  'capacitor-poolakey/android/build.gradle'
+);
+
+console.log('Google Cloud Maven Central mirror enabled for Android dependencies.');
+
 console.log('JitPack repository enabled for CafeBazaar Poolakey.');
 
 
