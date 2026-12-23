@@ -224,6 +224,19 @@ if (!rootAndroidGradle.includes("url = 'https://jitpack.io'")) {
   fs.writeFileSync(rootAndroidGradlePath, rootAndroidGradle, 'utf8');
 }
 
+
+if (!rootAndroidGradle.includes("url = 'https://maven.scijava.org/content/repositories/public/'")) {
+  const allProjectsRepositories = /allprojects\s*\{\s*repositories\s*\{/;
+  if (!allProjectsRepositories.test(rootAndroidGradle)) {
+    throw new Error('Could not locate allprojects.repositories for SciJava Public');
+  }
+  rootAndroidGradle = rootAndroidGradle.replace(
+    allProjectsRepositories,
+    (block) => block + "\n        maven { url = 'https://maven.scijava.org/content/repositories/public/' }"
+  );
+  fs.writeFileSync(rootAndroidGradlePath, rootAndroidGradle, 'utf8');
+}
+
 console.log('JitPack repository enabled for CafeBazaar Poolakey.');
 
 
