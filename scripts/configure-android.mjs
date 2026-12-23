@@ -229,7 +229,7 @@ replacePoolakeyGradle(
   'use AGP 9 ProGuard filename'
 );
 
-poolakeyGradle = poolakeyGradle.replace(/project\\.hasProperty\\(/g, 'rootProject.hasProperty(');
+poolakeyGradle = poolakeyGradle.split('project.hasProperty(').join('rootProject.hasProperty(');
 fs.writeFileSync(poolakeyGradlePath, poolakeyGradle, 'utf8');
 
 if (
